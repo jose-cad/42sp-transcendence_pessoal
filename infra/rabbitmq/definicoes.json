@@ -3,5 +3,33 @@
   "users": [{ "name": "frota", "password": "__RABBITMQ_SENHA__", "tags": [] }],
   "permissions": [
     { "user": "frota", "vhost": "/", "configure": ".*", "write": ".*", "read": ".*" }
+  ],
+  "exchanges": [
+    { "name": "frota", "vhost": "/", "type": "topic", "durable": true, "auto_delete": false, "internal": false, "arguments": {} }
+  ],
+  "queues": [
+    { "name": "core.eventos", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-queue-type": "quorum", "x-delayed-retry-type": "failed", "x-delayed-retry-min": 1000, "x-delayed-retry-max": 30000 } },
+    { "name": "cobranca.eventos", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-queue-type": "quorum", "x-delayed-retry-type": "failed", "x-delayed-retry-min": 1000, "x-delayed-retry-max": 30000 } },
+    { "name": "leitura.pedidos", "vhost": "/", "durable": true, "auto_delete": false, "arguments": { "x-queue-type": "quorum", "x-delayed-retry-type": "failed", "x-delayed-retry-min": 1000, "x-delayed-retry-max": 30000 } }
+  ],
+  "bindings": [
+    { "source": "frota", "vhost": "/", "destination": "cobranca.eventos", "destination_type": "queue", "routing_key": "locadora.excluida", "arguments": {} },
+    { "source": "frota", "vhost": "/", "destination": "cobranca.eventos", "destination_type": "queue", "routing_key": "motorista.salvo", "arguments": {} },
+    { "source": "frota", "vhost": "/", "destination": "cobranca.eventos", "destination_type": "queue", "routing_key": "motorista.anonimizado", "arguments": {} },
+    { "source": "frota", "vhost": "/", "destination": "cobranca.eventos", "destination_type": "queue", "routing_key": "carro.salvo", "arguments": {} },
+    { "source": "frota", "vhost": "/", "destination": "cobranca.eventos", "destination_type": "queue", "routing_key": "locacao.iniciada", "arguments": {} },
+    { "source": "frota", "vhost": "/", "destination": "cobranca.eventos", "destination_type": "queue", "routing_key": "locacao.encerrada", "arguments": {} },
+    { "source": "frota", "vhost": "/", "destination": "cobranca.eventos", "destination_type": "queue", "routing_key": "whatsapp.envio_solicitado", "arguments": {} },
+    { "source": "frota", "vhost": "/", "destination": "cobranca.eventos", "destination_type": "queue", "routing_key": "leitura.imagem_lida", "arguments": {} },
+    { "source": "frota", "vhost": "/", "destination": "cobranca.eventos", "destination_type": "queue", "routing_key": "leitura.aviso_pix_lido", "arguments": {} },
+    { "source": "frota", "vhost": "/", "destination": "core.eventos", "destination_type": "queue", "routing_key": "conversa.mensagem_recebida", "arguments": {} },
+    { "source": "frota", "vhost": "/", "destination": "core.eventos", "destination_type": "queue", "routing_key": "conversa.mensagem_enviada", "arguments": {} },
+    { "source": "frota", "vhost": "/", "destination": "core.eventos", "destination_type": "queue", "routing_key": "conversa.precisa_resposta", "arguments": {} },
+    { "source": "frota", "vhost": "/", "destination": "core.eventos", "destination_type": "queue", "routing_key": "whatsapp.conexao_atualizada", "arguments": {} },
+    { "source": "frota", "vhost": "/", "destination": "core.eventos", "destination_type": "queue", "routing_key": "alerta.criado", "arguments": {} },
+    { "source": "frota", "vhost": "/", "destination": "core.eventos", "destination_type": "queue", "routing_key": "alerta.atualizado", "arguments": {} },
+    { "source": "frota", "vhost": "/", "destination": "core.eventos", "destination_type": "queue", "routing_key": "painel.mudou", "arguments": {} },
+    { "source": "frota", "vhost": "/", "destination": "core.eventos", "destination_type": "queue", "routing_key": "motorista.situacao_mudou", "arguments": {} },
+    { "source": "frota", "vhost": "/", "destination": "leitura.pedidos", "destination_type": "queue", "routing_key": "leitura.imagem_solicitada", "arguments": {} }
   ]
 }
