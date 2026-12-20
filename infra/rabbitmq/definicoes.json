@@ -1,0 +1,7 @@
+{
+  "vhosts": [{ "name": "/" }],
+  "users": [{ "name": "frota", "password": "__RABBITMQ_SENHA__", "tags": [] }],
+  "permissions": [
+    { "user": "frota", "vhost": "/", "configure": ".*", "write": ".*", "read": ".*" }
+  ]
+}
