@@ -176,6 +176,10 @@ cobranca_caminho_codificado_sem_token() {
   [ "$(docker compose run --rm -T curl --path-as-is -s -o /dev/null -w '%{http_code}' https://cobranca:8443/%69nterno/saude)" = 401 ]
 }
 
+leitura_consumindo() {
+  docker compose exec -T rabbitmq rabbitmqctl list_consumers -q queue_name | grep -qx 'leitura.pedidos'
+}
+
 sem_segredo() { ! grep -qF -- "$2" <<<"$1"; } # saída-dos-logs valor
 
 esperar postgres saudavel postgres
@@ -202,6 +206,7 @@ verificar "topologia: ligações" topologia_ligacoes
 esperar nginx curl -sk -o /dev/null https://localhost/
 esperar core curl -skf https://localhost/api/saude
 esperar cobranca cobranca_saude_com_token
+esperar leitura leitura_consumindo
 
 verificar "http redireciona para https" http_redireciona
 verificar "https responde" curl -sk -o /dev/null https://localhost/
@@ -219,6 +224,7 @@ verificar "certificados não mudam na segunda subida" certificados_nao_mudam
 verificar "cobrança: /interno/saude com o token" cobranca_saude_com_token
 verificar "cobrança: /interno/saude sem o token" cobranca_saude_sem_token
 verificar "cobrança: caminho codificado sem token" cobranca_caminho_codificado_sem_token
+verificar "leitura consumindo leitura.pedidos" leitura_consumindo
 
 LOGS=$(docker compose logs --no-color 2>/dev/null)
 verificar "logs capturados" test -n "$LOGS"
