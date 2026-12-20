@@ -84,12 +84,19 @@ services:
         condition: service_completed_successfully
       postgres:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     environment:
       # anula a porta 8080 que a imagem abre por padrão (o log avisa uma vez: é esperado)
       ASPNETCORE_URLS: https://+:8443
       Kestrel__Certificates__Default__Path: /certs/servidor.crt
       Kestrel__Certificates__Default__KeyPath: /certs/servidor.key
       ConnectionStrings__Core: Host=postgres;Database=core;Username=core;Password=${POSTGRES_SENHA_CORE:?defina POSTGRES_SENHA_CORE no .env};SSL Mode=VerifyFull;Root Certificate=/certs/ca.crt
+      RabbitMQ__Host: rabbitmq
+      RabbitMQ__Porta: "5671"
+      RabbitMQ__Usuario: frota
+      RabbitMQ__Senha: ${RABBITMQ_SENHA:?defina RABBITMQ_SENHA no .env}
+      SSL_CERT_FILE: /certs/ca.crt # o .NET no Linux confere o certificado do RabbitMQ contra esta CA
     volumes:
       - type: volume
         source: certs

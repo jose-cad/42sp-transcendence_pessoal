@@ -180,6 +180,10 @@ leitura_consumindo() {
   docker compose exec -T rabbitmq rabbitmqctl list_consumers -q queue_name | grep -qx 'leitura.pedidos'
 }
 
+core_consumindo() {
+  docker compose exec -T rabbitmq rabbitmqctl list_consumers -q queue_name | grep -qx 'core.eventos'
+}
+
 sem_segredo() { ! grep -qF -- "$2" <<<"$1"; } # saída-dos-logs valor
 
 esperar postgres saudavel postgres
@@ -207,6 +211,7 @@ esperar nginx curl -sk -o /dev/null https://localhost/
 esperar core curl -skf https://localhost/api/saude
 esperar cobranca cobranca_saude_com_token
 esperar leitura leitura_consumindo
+esperar core-consumidor core_consumindo
 
 verificar "http redireciona para https" http_redireciona
 verificar "https responde" curl -sk -o /dev/null https://localhost/
@@ -225,6 +230,7 @@ verificar "cobrança: /interno/saude com o token" cobranca_saude_com_token
 verificar "cobrança: /interno/saude sem o token" cobranca_saude_sem_token
 verificar "cobrança: caminho codificado sem token" cobranca_caminho_codificado_sem_token
 verificar "leitura consumindo leitura.pedidos" leitura_consumindo
+verificar "core consumindo core.eventos" core_consumindo
 
 LOGS=$(docker compose logs --no-color 2>/dev/null)
 verificar "logs capturados" test -n "$LOGS"
