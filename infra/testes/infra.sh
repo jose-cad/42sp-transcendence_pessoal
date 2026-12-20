@@ -160,6 +160,10 @@ certificados_nao_mudam() {
   [ "$antes" = "$depois" ]
 }
 
+api_saude_pelo_nginx() {
+  [ "$(curl -sk https://localhost/api/saude)" = '{"status":"ok"}' ]
+}
+
 sem_segredo() { ! grep -qF -- "$2" <<<"$1"; } # saída-dos-logs valor
 
 esperar postgres saudavel postgres
@@ -184,6 +188,7 @@ verificar "topologia: filas quorum com espera crescente" topologia_filas
 verificar "topologia: ligações" topologia_ligacoes
 
 esperar nginx curl -sk -o /dev/null https://localhost/
+esperar core curl -skf https://localhost/api/saude
 
 verificar "http redireciona para https" http_redireciona
 verificar "https responde" curl -sk -o /dev/null https://localhost/
@@ -195,6 +200,7 @@ verificar "Postgres aceita verify-full" psql_como cobranca cobranca "host=postgr
 recusar "Postgres recusa nome fora do certificado" psql_como cobranca cobranca "host=127.0.0.1 sslmode=verify-full sslrootcert=/certs/ca.crt"
 recusar "RabbitMQ sem a porta 5672" docker compose exec -T rabbitmq bash -c 'exec 3<>/dev/tcp/127.0.0.1/5672'
 verificar "RabbitMQ com TLS na 5671" no_certs openssl s_client -connect rabbitmq:5671 -CAfile /certs/ca/ca.crt -verify_return_error -verify_hostname rabbitmq -brief </dev/null
+verificar "api/saude pelo nginx" api_saude_pelo_nginx
 verificar "nginx não grava a URL no log" nginx_nao_grava_url
 verificar "certificados não mudam na segunda subida" certificados_nao_mudam
 

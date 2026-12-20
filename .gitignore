@@ -15,3 +15,7 @@ arkivos/
 !.env.example
 *.pem
 *.key
+
+# Saída de build do .NET
+bin/
+obj/
