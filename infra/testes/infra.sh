@@ -65,6 +65,44 @@ rabbitmq_usuarios() {
   grep -qw frota <<<"$saida" && ! grep -qw guest <<<"$saida"
 }
 
+# fila e tipo: as três filas são quorum e têm a espera crescente
+topologia_filas() {
+  local saida f
+  saida=$(docker compose exec -T rabbitmq rabbitmqctl list_queues -q name type arguments) || return 1
+  for f in core.eventos cobranca.eventos leitura.pedidos; do
+    grep -E "^${f//./\\.}[[:space:]]+quorum[[:space:]]" <<<"$saida" | grep -q x-delayed-retry-type || return 1
+  done
+}
+
+# fila evento: uma por linha; cada evento tem a sua fila
+LIGACOES="cobranca.eventos locadora.excluida
+cobranca.eventos motorista.salvo
+cobranca.eventos motorista.anonimizado
+cobranca.eventos carro.salvo
+cobranca.eventos locacao.iniciada
+cobranca.eventos locacao.encerrada
+cobranca.eventos whatsapp.envio_solicitado
+cobranca.eventos leitura.imagem_lida
+cobranca.eventos leitura.aviso_pix_lido
+core.eventos conversa.mensagem_recebida
+core.eventos conversa.mensagem_enviada
+core.eventos conversa.precisa_resposta
+core.eventos whatsapp.conexao_atualizada
+core.eventos alerta.criado
+core.eventos alerta.atualizado
+core.eventos painel.mudou
+core.eventos motorista.situacao_mudou
+leitura.pedidos leitura.imagem_solicitada"
+
+topologia_ligacoes() {
+  local saida fila evento
+  saida=$(docker compose exec -T rabbitmq rabbitmqctl list_bindings -q source_name destination_name routing_key) || return 1
+  [ "$(grep -c '^frota[[:space:]]' <<<"$saida")" -eq 18 ] || return 1
+  while read -r fila evento; do
+    grep -qE "^frota[[:space:]]+${fila//./\\.}[[:space:]]+${evento//./\\.}\$" <<<"$saida" || return 1
+  done <<<"$LIGACOES"
+}
+
 env_example_nao_sobe() {
   local saida
   if saida=$(env -i PATH="$PATH" HOME="$HOME" docker compose --env-file .env.example config 2>&1); then
@@ -142,6 +180,8 @@ verificar "nenhuma porta publicada fora do nginx" sem_portas_fora_do_nginx
 verificar "RabbitMQ sem plugins" rabbitmq_sem_plugins
 verificar "RabbitMQ com o usuário frota e sem o guest" rabbitmq_usuarios
 verificar ".env.example não sobe o projeto" env_example_nao_sobe
+verificar "topologia: filas quorum com espera crescente" topologia_filas
+verificar "topologia: ligações" topologia_ligacoes
 
 esperar nginx curl -sk -o /dev/null https://localhost/
 
