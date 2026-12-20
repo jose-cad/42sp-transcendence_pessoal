@@ -75,6 +75,29 @@ services:
       interval: 10s
       retries: 12
 
+  core:
+    build: services/core
+    restart: unless-stopped
+    networks: [interna]
+    depends_on:
+      certs:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    environment:
+      # anula a porta 8080 que a imagem abre por padrão (o log avisa uma vez: é esperado)
+      ASPNETCORE_URLS: https://+:8443
+      Kestrel__Certificates__Default__Path: /certs/servidor.crt
+      Kestrel__Certificates__Default__KeyPath: /certs/servidor.key
+      ConnectionStrings__Core: Host=postgres;Database=core;Username=core;Password=${POSTGRES_SENHA_CORE:?defina POSTGRES_SENHA_CORE no .env};SSL Mode=VerifyFull;Root Certificate=/certs/ca.crt
+    volumes:
+      - type: volume
+        source: certs
+        target: /certs
+        read_only: true
+        volume:
+          subpath: core
+
   nginx:
     image: nginx:1.30.9-alpine
     restart: unless-stopped
@@ -83,6 +106,9 @@ services:
     depends_on:
       certs:
         condition: service_completed_successfully
+      core:
+        condition: service_started
+        restart: true # o nginx resolve o nome core ao subir; recria junto para não apontar para o endereço antigo
     volumes:
       - ./infra/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
       - type: volume
