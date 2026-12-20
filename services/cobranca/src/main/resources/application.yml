@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: cobranca
+  jpa:
+    open-in-view: false
+    show-sql: false
+
+# token do REST interno; vazio (sem INTERNO_TOKEN no ambiente) faz o filtro recusar tudo
+interno:
+  token: ${INTERNO_TOKEN:}
+
+logging:
+  level:
+    # nunca loga os valores dos parâmetros do SQL, nem com o log geral em TRACE
+    org.hibernate.orm.jdbc.bind: "OFF"

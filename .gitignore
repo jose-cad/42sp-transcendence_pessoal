@@ -19,3 +19,6 @@ arkivos/
 # Saída de build do .NET
 bin/
 obj/
+
+# Saída de build do Maven
+target/

@@ -98,6 +98,46 @@ services:
         volume:
           subpath: core
 
+  cobranca:
+    build: services/cobranca
+    restart: unless-stopped
+    networks: [interna]
+    depends_on:
+      certs:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      POSTGRES_SENHA_COBRANCA: ${POSTGRES_SENHA_COBRANCA:?defina POSTGRES_SENHA_COBRANCA no .env}
+      RABBITMQ_SENHA: ${RABBITMQ_SENHA:?defina RABBITMQ_SENHA no .env}
+      INTERNO_TOKEN: ${INTERNO_TOKEN:?defina INTERNO_TOKEN no .env}
+    volumes:
+      - type: volume
+        source: certs
+        target: /certs
+        read_only: true
+        volume:
+          subpath: cobranca
+
+  curl:
+    image: curlimages/curl:8.23.0
+    profiles: [ferramentas]
+    networks: [interna]
+    entrypoint: ["curl", "--cacert", "/certs/ca.crt"]
+    depends_on:
+      certs:
+        condition: service_completed_successfully
+    volumes:
+      - type: volume
+        source: certs
+        target: /certs
+        read_only: true
+        volume:
+          subpath: leitura
+
   nginx:
     image: nginx:1.30.9-alpine
     restart: unless-stopped
