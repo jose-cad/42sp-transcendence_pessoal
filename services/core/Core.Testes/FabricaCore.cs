@@ -1,5 +1,10 @@
+using Core.Dados;
+using Core.Eventos;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Testcontainers.PostgreSql;
 
 namespace Core.Testes;
@@ -15,6 +20,25 @@ public class FabricaCore : WebApplicationFactory<Program>, IAsyncLifetime
     {
         builder.UseEnvironment("Production");
         builder.UseSetting("ConnectionStrings:Core", _postgres.GetConnectionString());
+        // os testes chamam o publicador e o consumidor direto; no teste não existe rabbitmq:5671
+        builder.ConfigureServices(servicos =>
+        {
+            var hospedados = servicos
+                .Where(d => d.ServiceType == typeof(IHostedService)
+                    && (d.ImplementationType == typeof(PublicadorOutbox) || d.ImplementationType == typeof(ConsumidorEventos)))
+                .ToList();
+            foreach (var d in hospedados) servicos.Remove(d);
+        });
+    }
+
+    // Contexto novo, fora do escopo da aplicação, para reler o que outro contexto gravou.
+    public CoreDbContext NovoContexto()
+    {
+        _ = Services; // sobe o host, que aplica as migrations
+        return new CoreDbContext(new DbContextOptionsBuilder<CoreDbContext>()
+            .UseNpgsql(_postgres.GetConnectionString())
+            .UseSnakeCaseNamingConvention()
+            .Options);
     }
 
     async Task IAsyncLifetime.DisposeAsync()

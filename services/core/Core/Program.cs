@@ -1,4 +1,5 @@
 using Core.Dados;
+using Core.Eventos;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -7,6 +8,11 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<CoreDbContext>((sp, o) => o
     .UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("Core"))
     .UseSnakeCaseNamingConvention());
+
+builder.Services.AddSingleton<ConexaoRabbit>();
+builder.Services.AddScoped<ProcessadorEventos>();
+builder.Services.AddHostedService<PublicadorOutbox>();
+builder.Services.AddHostedService<ConsumidorEventos>();
 
 // em Production o erro não tratado vira um ProblemDetails genérico, sem detalhe interno
 builder.Services.AddProblemDetails();
