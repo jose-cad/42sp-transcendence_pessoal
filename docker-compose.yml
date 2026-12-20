@@ -1,0 +1,47 @@
+name: transcendence
+
+networks:
+  interna:
+
+volumes:
+  postgres:
+  rabbitmq:
+
+services:
+  postgres:
+    image: postgres:18.7-trixie
+    restart: unless-stopped
+    networks: [interna]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_SENHA_ADMIN:?defina POSTGRES_SENHA_ADMIN no .env}
+      POSTGRES_SENHA_CORE: ${POSTGRES_SENHA_CORE:?defina POSTGRES_SENHA_CORE no .env}
+      POSTGRES_SENHA_COBRANCA: ${POSTGRES_SENHA_COBRANCA:?defina POSTGRES_SENHA_COBRANCA no .env}
+      POSTGRES_SENHA_EVOLUTION: ${POSTGRES_SENHA_EVOLUTION:?defina POSTGRES_SENHA_EVOLUTION no .env}
+    volumes:
+      # no Postgres 18 os dados ficam em /var/lib/postgresql/18/docker
+      - postgres:/var/lib/postgresql
+      - ./infra/postgres/criar-bancos.sh:/docker-entrypoint-initdb.d/criar-bancos.sh:ro
+    healthcheck:
+      # por TCP de propósito: durante o init o servidor temporário só escuta no socket
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4.3.9
+    restart: unless-stopped
+    hostname: rabbitmq # nome fixo: o RabbitMQ guarda os dados por nome de nó
+    networks: [interna]
+    entrypoint: ["/bin/sh", "/usr/local/bin/iniciar.sh"]
+    environment:
+      RABBITMQ_SENHA: ${RABBITMQ_SENHA:?defina RABBITMQ_SENHA no .env}
+    volumes:
+      - rabbitmq:/var/lib/rabbitmq
+      - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./infra/rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+      - ./infra/rabbitmq/definicoes.json:/etc/rabbitmq/definicoes.modelo.json:ro
+      - ./infra/rabbitmq/iniciar.sh:/usr/local/bin/iniciar.sh:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      retries: 12

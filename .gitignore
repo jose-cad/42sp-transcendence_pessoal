@@ -9,3 +9,9 @@ arkivos/
 
 # Rascunhos visuais do brainstorming
 .superpowers/
+
+# Segredos (chaves e certificados)
+.env.*
+!.env.example
+*.pem
+*.key
