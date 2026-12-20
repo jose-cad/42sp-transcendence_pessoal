@@ -122,6 +122,29 @@ services:
         volume:
           subpath: cobranca
 
+  leitura:
+    build: services/leitura
+    restart: unless-stopped
+    networks: [interna]
+    depends_on:
+      certs:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORTA: "5671"
+      RABBITMQ_USUARIO: frota
+      RABBITMQ_SENHA: ${RABBITMQ_SENHA:?defina RABBITMQ_SENHA no .env}
+      CA_CERT: /certs/ca.crt
+    volumes:
+      - type: volume
+        source: certs
+        target: /certs
+        read_only: true
+        volume:
+          subpath: leitura
+
   curl:
     image: curlimages/curl:8.23.0
     profiles: [ferramentas]
