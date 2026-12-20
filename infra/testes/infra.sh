@@ -38,9 +38,16 @@ saudavel() {
   [ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q "$1")")" = healthy ]
 }
 
-abre_banco() { # usuário banco
+# psql dentro do container postgres; o 3º argumento é o resto da string de conexão
+psql_como() { # usuário banco "host=... sslmode=..."
   local var="POSTGRES_SENHA_${1^^}"
-  docker compose exec -T -e PGPASSWORD="${!var}" postgres psql -h postgres -U "$1" -d "$2" -c 'select 1'
+  docker compose exec -T -e PGPASSWORD="${!var}" postgres \
+    psql "dbname=$2 user=$1 $3" -c 'select 1'
+}
+
+# a conexão confere o certificado do servidor (a CA fica em /certs/ca.crt no container postgres)
+abre_banco() { # usuário banco
+  psql_como "$1" "$2" "host=postgres sslmode=verify-full sslrootcert=/certs/ca.crt"
 }
 
 sem_portas_fora_do_nginx() {
@@ -66,6 +73,55 @@ env_example_nao_sobe() {
   grep -q 'is missing a value' <<<"$saida"
 }
 
+# roda um comando no container certs, que tem a CA e todos os certificados em /certs
+no_certs() { docker compose run --rm --no-deps -T certs "$@"; }
+
+servicos_com_certificado="nginx postgres rabbitmq core cobranca evolution"
+
+certificados_assinados_pela_ca() {
+  local s
+  for s in $servicos_com_certificado; do
+    no_certs openssl verify -CAfile /certs/ca/ca.crt "/certs/$s/servidor.crt" || return 1
+  done
+}
+
+certificados_com_extensoes() {
+  local s
+  no_certs sh -c '
+    for s in '"$servicos_com_certificado"'; do
+      saida=$(openssl x509 -in /certs/$s/servidor.crt -noout -ext authorityKeyIdentifier) || exit 1
+      [ -n "$saida" ] || exit 1
+    done
+    openssl x509 -in /certs/ca/ca.crt -noout -ext keyUsage | grep -q "Certificate Sign"
+  '
+}
+
+nginx_vale_para_localhost() {
+  no_certs openssl x509 -in /certs/nginx/servidor.crt -noout -ext subjectAltName | grep -q 'DNS:localhost'
+}
+
+http_redireciona() {
+  [ "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' http://localhost/)" = "301 https://localhost/" ]
+}
+
+nginx_nao_grava_url() {
+  # passa se o CPF NÃO aparece no log
+  curl -sk -o /dev/null https://localhost/api/motoristas/por-cpf/52998224725 || return 1
+  local logs
+  logs=$(docker compose logs --no-color nginx 2>&1) || return 1
+  ! grep -qF -- 52998224725 <<<"$logs"
+}
+
+impressao_da_ca() { no_certs openssl x509 -in /certs/ca/ca.crt -noout -fingerprint -sha256; }
+
+certificados_nao_mudam() {
+  local antes depois
+  antes=$(impressao_da_ca) && [ -n "$antes" ] || return 1
+  docker compose run --rm --no-deps -T certs >/dev/null || return 1
+  depois=$(impressao_da_ca)
+  [ "$antes" = "$depois" ]
+}
+
 sem_segredo() { ! grep -qF -- "$2" <<<"$1"; } # saída-dos-logs valor
 
 esperar postgres saudavel postgres
@@ -86,6 +142,21 @@ verificar "nenhuma porta publicada fora do nginx" sem_portas_fora_do_nginx
 verificar "RabbitMQ sem plugins" rabbitmq_sem_plugins
 verificar "RabbitMQ com o usuário frota e sem o guest" rabbitmq_usuarios
 verificar ".env.example não sobe o projeto" env_example_nao_sobe
+
+esperar nginx curl -sk -o /dev/null https://localhost/
+
+verificar "http redireciona para https" http_redireciona
+verificar "https responde" curl -sk -o /dev/null https://localhost/
+verificar "certificados assinados pela CA" certificados_assinados_pela_ca
+verificar "certificados com as extensões exigidas" certificados_com_extensoes
+verificar "certificado do nginx vale para localhost" nginx_vale_para_localhost
+recusar "Postgres recusa conexão sem TLS" psql_como cobranca cobranca "host=postgres sslmode=disable"
+verificar "Postgres aceita verify-full" psql_como cobranca cobranca "host=postgres sslmode=verify-full sslrootcert=/certs/ca.crt"
+recusar "Postgres recusa nome fora do certificado" psql_como cobranca cobranca "host=127.0.0.1 sslmode=verify-full sslrootcert=/certs/ca.crt"
+recusar "RabbitMQ sem a porta 5672" docker compose exec -T rabbitmq bash -c 'exec 3<>/dev/tcp/127.0.0.1/5672'
+verificar "RabbitMQ com TLS na 5671" no_certs openssl s_client -connect rabbitmq:5671 -CAfile /certs/ca/ca.crt -verify_return_error -verify_hostname rabbitmq -brief </dev/null
+verificar "nginx não grava a URL no log" nginx_nao_grava_url
+verificar "certificados não mudam na segunda subida" certificados_nao_mudam
 
 LOGS=$(docker compose logs --no-color 2>/dev/null)
 verificar "logs capturados" test -n "$LOGS"

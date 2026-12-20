@@ -4,14 +4,27 @@ networks:
   interna:
 
 volumes:
+  certs:
   postgres:
   rabbitmq:
 
 services:
+  certs:
+    build: infra/certs
+    networks: [interna]
+    volumes:
+      - certs:/certs
+
   postgres:
     image: postgres:18.7-trixie
     restart: unless-stopped
     networks: [interna]
+    depends_on:
+      certs:
+        condition: service_completed_successfully
+    command: >
+      postgres -c ssl=on -c ssl_cert_file=/certs/servidor.crt
+      -c ssl_key_file=/certs/servidor.key -c hba_file=/etc/postgresql/pg_hba.conf
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_SENHA_ADMIN:?defina POSTGRES_SENHA_ADMIN no .env}
       POSTGRES_SENHA_CORE: ${POSTGRES_SENHA_CORE:?defina POSTGRES_SENHA_CORE no .env}
@@ -21,6 +34,13 @@ services:
       # no Postgres 18 os dados ficam em /var/lib/postgresql/18/docker
       - postgres:/var/lib/postgresql
       - ./infra/postgres/criar-bancos.sh:/docker-entrypoint-initdb.d/criar-bancos.sh:ro
+      - ./infra/postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - type: volume
+        source: certs
+        target: /certs
+        read_only: true
+        volume:
+          subpath: postgres
     healthcheck:
       # por TCP de propósito: durante o init o servidor temporário só escuta no socket
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
@@ -33,6 +53,9 @@ services:
     hostname: rabbitmq # nome fixo: o RabbitMQ guarda os dados por nome de nó
     networks: [interna]
     entrypoint: ["/bin/sh", "/usr/local/bin/iniciar.sh"]
+    depends_on:
+      certs:
+        condition: service_completed_successfully
     environment:
       RABBITMQ_SENHA: ${RABBITMQ_SENHA:?defina RABBITMQ_SENHA no .env}
     volumes:
@@ -41,7 +64,30 @@ services:
       - ./infra/rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
       - ./infra/rabbitmq/definicoes.json:/etc/rabbitmq/definicoes.modelo.json:ro
       - ./infra/rabbitmq/iniciar.sh:/usr/local/bin/iniciar.sh:ro
+      - type: volume
+        source: certs
+        target: /certs
+        read_only: true
+        volume:
+          subpath: rabbitmq
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
       interval: 10s
       retries: 12
+
+  nginx:
+    image: nginx:1.30.9-alpine
+    restart: unless-stopped
+    networks: [interna]
+    ports: ["80:80", "443:443"]
+    depends_on:
+      certs:
+        condition: service_completed_successfully
+    volumes:
+      - ./infra/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - type: volume
+        source: certs
+        target: /certs
+        read_only: true
+        volume:
+          subpath: nginx
