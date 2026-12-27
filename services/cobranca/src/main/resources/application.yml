@@ -4,6 +4,12 @@ spring:
   jpa:
     open-in-view: false
     show-sql: false
+  rabbitmq:
+    # o publicador da outbox espera a confirmação e recebe de volta a mensagem sem fila ligada
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
 
 # token do REST interno; vazio (sem INTERNO_TOKEN no ambiente) faz o filtro recusar tudo
 interno:
