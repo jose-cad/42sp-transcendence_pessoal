@@ -27,3 +27,9 @@ target/
 .venv/
 __pycache__/
 .pytest_cache/
+
+# Saída do front (Node e Playwright)
+node_modules/
+dist/
+test-results/
+playwright-report/
