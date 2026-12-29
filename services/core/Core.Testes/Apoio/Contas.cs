@@ -34,6 +34,17 @@ public static class Contas
         return (cliente, email, Senha);
     }
 
+    // o dono convida um e-mail novo e a pessoa se cadastra por esse convite
+    public static async Task<(HttpClient cliente, string email, string senha)> CadastrarOperadorAsync(FabricaCore f, HttpClient dono)
+    {
+        var email = NovoEmail();
+        Assert.True((await LerAsync(await dono.PostAsJsonAsync("/api/equipe/convites", new { email }))).GetProperty("ok").GetBoolean());
+        var cliente = NovoCliente(f);
+        var resposta = await cliente.PostAsJsonAsync("/api/conta/cadastro-convite", new { nome = "Pessoa Operadora", email, senha = Senha });
+        Assert.True((await LerAsync(resposta)).GetProperty("ok").GetBoolean());
+        return (cliente, email, Senha);
+    }
+
     public static Task<JsonElement> EuAsync(HttpClient c) => c.GetFromJsonAsync<JsonElement>("/api/conta/eu");
 
     public static Task<JsonElement> LerAsync(HttpResponseMessage resposta) => resposta.Content.ReadFromJsonAsync<JsonElement>();

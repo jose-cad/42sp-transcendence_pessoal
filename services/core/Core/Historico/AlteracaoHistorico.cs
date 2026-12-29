@@ -1,6 +1,8 @@
+using Core.Dados;
+
 namespace Core.Historico;
 
-public class AlteracaoHistorico
+public class AlteracaoHistorico : IDaLocadora
 {
     public Guid Id { get; set; }
     public Guid LocadoraId { get; set; }

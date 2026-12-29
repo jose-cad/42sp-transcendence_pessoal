@@ -22,6 +22,46 @@ namespace Core.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Core.Contas.Convite", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("EmailNormalizado")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("email_normalizado");
+
+                    b.Property<Guid>("LocadoraId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("locadora_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_convites");
+
+                    b.HasIndex("EmailNormalizado")
+                        .IsUnique()
+                        .HasDatabaseName("ix_convites_email_normalizado");
+
+                    b.HasIndex("LocadoraId")
+                        .HasDatabaseName("ix_convites_locadora_id");
+
+                    b.ToTable("convites", (string)null);
+                });
+
             modelBuilder.Entity("Core.Contas.Usuario", b =>
                 {
                     b.Property<Guid>("Id")
@@ -337,6 +377,16 @@ namespace Core.Migrations
                         .HasName("pk_usuario_tokens");
 
                     b.ToTable("usuario_tokens", (string)null);
+                });
+
+            modelBuilder.Entity("Core.Contas.Convite", b =>
+                {
+                    b.HasOne("Core.Locadoras.Locadora", null)
+                        .WithMany()
+                        .HasForeignKey("LocadoraId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_convites_locadoras_locadora_id");
                 });
 
             modelBuilder.Entity("Core.Contas.Usuario", b =>

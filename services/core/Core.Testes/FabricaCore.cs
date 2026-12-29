@@ -1,5 +1,6 @@
 using Core.Dados;
 using Core.Eventos;
+using Core.Sessao;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -32,13 +33,23 @@ public class FabricaCore : WebApplicationFactory<Program>, IAsyncLifetime
     }
 
     // Contexto novo, fora do escopo da aplicação, para reler o que outro contexto gravou.
+    // Sem o filtro por locadora: os testes conferem o banco inteiro.
     public CoreDbContext NovoContexto()
     {
         _ = Services; // sobe o host, que aplica as migrations
-        return new CoreDbContext(new DbContextOptionsBuilder<CoreDbContext>()
+        return new ContextoSemFiltro(new DbContextOptionsBuilder<CoreDbContext>()
             .UseNpgsql(_postgres.GetConnectionString())
             .UseSnakeCaseNamingConvention()
             .Options);
+    }
+
+    private class ContextoSemFiltro(DbContextOptions<CoreDbContext> opcoes) : CoreDbContext(opcoes, new SessaoAtual())
+    {
+        protected override void OnModelCreating(ModelBuilder modelo)
+        {
+            base.OnModelCreating(modelo);
+            foreach (var entidade in modelo.Model.GetEntityTypes()) entidade.SetQueryFilter(null);
+        }
     }
 
     async Task IAsyncLifetime.DisposeAsync()
