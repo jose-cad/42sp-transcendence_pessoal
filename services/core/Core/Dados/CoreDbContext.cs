@@ -2,6 +2,7 @@ using Core.Contas;
 using Core.Eventos;
 using Core.Historico;
 using Core.Locadoras;
+using Core.Sessao;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -9,12 +10,17 @@ using Microsoft.EntityFrameworkCore;
 namespace Core.Dados;
 
 // IdentityUserContext: as tabelas de usuário do Identity, sem as de papéis
-public class CoreDbContext(DbContextOptions<CoreDbContext> opcoes) : IdentityUserContext<Usuario, Guid>(opcoes)
+public class CoreDbContext(DbContextOptions<CoreDbContext> opcoes, SessaoAtual sessao) : IdentityUserContext<Usuario, Guid>(opcoes)
 {
     public DbSet<Locadora> Locadoras => Set<Locadora>();
+    public DbSet<Convite> Convites => Set<Convite>();
     public DbSet<AlteracaoHistorico> Historico => Set<AlteracaoHistorico>();
     public DbSet<EventoOutbox> Outbox => Set<EventoOutbox>();
     public DbSet<EventoProcessado> EventosProcessados => Set<EventoProcessado>();
+
+    // Usado nos filtros globais (HasQueryFilter): toda consulta só enxerga a locadora de quem está logado.
+    // Sem sessão, não enxerga nada.
+    private Guid LocadoraIdAtual => sessao.LocadoraId ?? Guid.Empty;
 
     // Quem corrige um dado com motivo preenche antes de salvar; vai para o histórico daquele salvamento.
     public string? MotivoAlteracao { get; set; }
@@ -26,9 +32,11 @@ public class CoreDbContext(DbContextOptions<CoreDbContext> opcoes) : IdentityUse
         modelo.Entity<Locadora>(e =>
         {
             e.ToTable("locadoras");
+            e.HasQueryFilter(x => x.Id == LocadoraIdAtual);
             e.Property(x => x.Nome).HasMaxLength(100);
         });
 
+        // sem filtro global: no login e no cadastro o Identity procura o e-mail em todas as locadoras
         modelo.Entity<Usuario>(e =>
         {
             e.ToTable("usuarios");
@@ -40,8 +48,19 @@ public class CoreDbContext(DbContextOptions<CoreDbContext> opcoes) : IdentityUse
         modelo.Entity<IdentityUserLogin<Guid>>().ToTable("usuario_logins");
         modelo.Entity<IdentityUserToken<Guid>>().ToTable("usuario_tokens");
 
+        modelo.Entity<Convite>(e =>
+        {
+            e.ToTable("convites");
+            e.HasQueryFilter(x => x.LocadoraId == LocadoraIdAtual);
+            e.Property(x => x.Email).HasMaxLength(256);
+            e.Property(x => x.EmailNormalizado).HasMaxLength(256);
+            e.HasIndex(x => x.EmailNormalizado).IsUnique(); // um e-mail só é convidado por uma locadora de cada vez
+            e.HasOne<Locadora>().WithMany().HasForeignKey(x => x.LocadoraId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelo.Entity<AlteracaoHistorico>(e =>
         {
+            e.HasQueryFilter(x => x.LocadoraId == LocadoraIdAtual);
             e.ToTable("historico_alteracoes", t => t.HasCheckConstraint("ck_historico_alteracoes_acao", "acao IN ('CRIADO', 'ALTERADO', 'EXCLUIDO')"));
             e.HasOne<Locadora>().WithMany().HasForeignKey(x => x.LocadoraId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.LocadoraId, x.Entidade, x.EntidadeId, x.Em });

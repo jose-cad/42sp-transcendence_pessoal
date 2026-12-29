@@ -9,6 +9,13 @@ public record PedidoCadastro(
     [EmailValido] string Email,
     [SenhaValida] string Senha);
 
+public record PedidoCadastroConvite(
+    [TamanhoAparado(2, 100, ErrorMessage = "Informe seu nome (2 a 100 caracteres).")] string Nome,
+    [EmailValido] string Email,
+    [SenhaValida] string Senha);
+
+public record PedidoConvite([EmailValido] string Email);
+
 public record PedidoEntrar([EmailValido] string Email, [SenhaValida] string Senha);
 
 // Resposta do uso normal: 200 com ok true, ou ok false com o motivo e a mensagem para a tela.

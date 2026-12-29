@@ -1,6 +1,7 @@
 using System.Threading.RateLimiting;
 using Core.Contas;
 using Core.Dados;
+using Core.Equipe;
 using Core.Eventos;
 using Core.Historico;
 using Core.Sessao;
@@ -110,6 +111,7 @@ using (var escopo = app.Services.CreateScope())
 
 app.MapGet("/api/saude", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 app.MapConta();
+app.MapEquipe();
 app.MapHistorico();
 
 app.Run();
