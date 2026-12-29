@@ -170,6 +170,71 @@ namespace Core.Migrations
                     b.ToTable("eventos_processados", (string)null);
                 });
 
+            modelBuilder.Entity("Core.Historico.AlteracaoHistorico", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Acao")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("acao");
+
+                    b.Property<string>("Anterior")
+                        .HasColumnType("text")
+                        .HasColumnName("anterior");
+
+                    b.Property<string>("Campo")
+                        .HasColumnType("text")
+                        .HasColumnName("campo");
+
+                    b.Property<DateTimeOffset>("Em")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("em");
+
+                    b.Property<string>("Entidade")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("entidade");
+
+                    b.Property<Guid>("EntidadeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entidade_id");
+
+                    b.Property<Guid>("LocadoraId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("locadora_id");
+
+                    b.Property<string>("Motivo")
+                        .HasColumnType("text")
+                        .HasColumnName("motivo");
+
+                    b.Property<string>("Novo")
+                        .HasColumnType("text")
+                        .HasColumnName("novo");
+
+                    b.Property<Guid?>("OperadorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operador_id");
+
+                    b.Property<string>("OperadorNome")
+                        .HasColumnType("text")
+                        .HasColumnName("operador_nome");
+
+                    b.HasKey("Id")
+                        .HasName("pk_historico_alteracoes");
+
+                    b.HasIndex("LocadoraId", "Entidade", "EntidadeId", "Em")
+                        .HasDatabaseName("ix_historico_alteracoes_locadora_id_entidade_entidade_id_em");
+
+                    b.ToTable("historico_alteracoes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_historico_alteracoes_acao", "acao IN ('CRIADO', 'ALTERADO', 'EXCLUIDO')");
+                        });
+                });
+
             modelBuilder.Entity("Core.Locadoras.Locadora", b =>
                 {
                     b.Property<Guid>("Id")
@@ -284,6 +349,16 @@ namespace Core.Migrations
                         .HasConstraintName("fk_usuarios_locadoras_locadora_id");
 
                     b.Navigation("Locadora");
+                });
+
+            modelBuilder.Entity("Core.Historico.AlteracaoHistorico", b =>
+                {
+                    b.HasOne("Core.Locadoras.Locadora", null)
+                        .WithMany()
+                        .HasForeignKey("LocadoraId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_historico_alteracoes_locadoras_locadora_id");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>

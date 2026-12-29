@@ -2,6 +2,7 @@ using System.Threading.RateLimiting;
 using Core.Contas;
 using Core.Dados;
 using Core.Eventos;
+using Core.Historico;
 using Core.Sessao;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -14,7 +15,8 @@ var builder = WebApplication.CreateBuilder(args);
 // sem EnableSensitiveDataLogging: valores de parâmetros nunca vão para o log
 builder.Services.AddDbContext<CoreDbContext>((sp, o) => o
     .UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("Core"))
-    .UseSnakeCaseNamingConvention());
+    .UseSnakeCaseNamingConvention()
+    .AddInterceptors(sp.GetRequiredService<InterceptadorHistorico>()));
 
 builder.Services.AddSingleton<ConexaoRabbit>();
 builder.Services.AddScoped<ProcessadorEventos>();
@@ -70,6 +72,7 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy("Dono", p => p.RequireClaim("eh_dono", "true"));
 
 builder.Services.AddScoped<SessaoAtual>();
+builder.Services.AddScoped<InterceptadorHistorico>();
 
 builder.Services.AddRateLimiter(o =>
 {
@@ -107,6 +110,7 @@ using (var escopo = app.Services.CreateScope())
 
 app.MapGet("/api/saude", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 app.MapConta();
+app.MapHistorico();
 
 app.Run();
 
