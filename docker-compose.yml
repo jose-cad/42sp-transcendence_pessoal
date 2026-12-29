@@ -169,7 +169,7 @@ services:
           subpath: leitura
 
   nginx:
-    image: nginx:1.30.9-alpine
+    build: frontend
     restart: unless-stopped
     networks: [interna]
     ports: ["80:80", "443:443"]
