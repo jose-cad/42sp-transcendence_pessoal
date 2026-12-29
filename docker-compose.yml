@@ -7,6 +7,7 @@ volumes:
   certs:
   postgres:
   rabbitmq:
+  evolution:
 
 services:
   certs:
@@ -151,6 +152,73 @@ services:
         read_only: true
         volume:
           subpath: leitura
+
+  evolution:
+    image: evoapicloud/evolution-api:v2.3.8
+    restart: unless-stopped
+    networks: [interna]
+    depends_on:
+      certs:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    # LGPD: esta versão imprime toda mensagem recebida (texto, nome, número) mesmo com LOG_LEVEL=ERROR.
+    # Para depurar, comente temporariamente; nunca faça commit assim.
+    logging:
+      driver: none
+    # a imagem traz um .env embutido que vale para o que não for definido aqui
+    environment:
+      TZ: UTC
+      SERVER_TYPE: https
+      SERVER_PORT: "8080"
+      SERVER_URL: https://evolution:8080
+      SERVER_DISABLE_MANAGER: "true"
+      SERVER_DISABLE_DOCS: "true"
+      SSL_CONF_FULLCHAIN: /certs/servidor.crt
+      SSL_CONF_PRIVKEY: /certs/servidor.key
+      NODE_EXTRA_CA_CERTS: /certs/ca.crt
+      AUTHENTICATION_API_KEY: ${EVOLUTION_CHAVE:?defina EVOLUTION_CHAVE no .env}
+      AUTHENTICATION_EXPOSE_IN_FETCH_INSTANCES: "false"
+      # o Prisma não tem verify-full: require + sslaccept=strict + sslcert (a CA) conferem a cadeia e o nome do host
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://evolution:${POSTGRES_SENHA_EVOLUTION:?defina POSTGRES_SENHA_EVOLUTION no .env}@postgres:5432/evolution?schema=public&sslmode=require&sslaccept=strict&sslcert=/certs/ca.crt
+      DATABASE_CONNECTION_CLIENT_NAME: evolution # fixo: trocar "esconde" as instâncias já criadas
+      DATABASE_SAVE_DATA_INSTANCE: "true" # guarda a sessão; sem isso não conecta
+      # LGPD: quem guarda mensagens, contatos e conversas é o core
+      DATABASE_SAVE_DATA_NEW_MESSAGE: "false"
+      DATABASE_SAVE_MESSAGE_UPDATE: "false"
+      DATABASE_SAVE_DATA_CONTACTS: "false"
+      DATABASE_SAVE_DATA_CHATS: "false"
+      DATABASE_SAVE_DATA_LABELS: "false"
+      DATABASE_SAVE_DATA_HISTORIC: "false"
+      DATABASE_SAVE_IS_ON_WHATSAPP: "false"
+      DATABASE_DELETE_MESSAGE: "false"
+      # sem Redis; o cache em memória evita evento repetido
+      CACHE_REDIS_ENABLED: "false"
+      CACHE_LOCAL_ENABLED: "true"
+      RABBITMQ_ENABLED: "true"
+      RABBITMQ_GLOBAL_ENABLED: "true"
+      RABBITMQ_URI: amqps://frota:${RABBITMQ_SENHA:?defina RABBITMQ_SENHA no .env}@rabbitmq:5671
+      RABBITMQ_EXCHANGE_NAME: evolution
+      RABBITMQ_PREFIX_KEY: evolution
+      RABBITMQ_EVENTS_MESSAGES_UPSERT: "true"
+      RABBITMQ_EVENTS_CONNECTION_UPDATE: "true"
+      RABBITMQ_EVENTS_QRCODE_UPDATED: "true"
+      TELEMETRY_ENABLED: "false"
+      CHECKPOINT_DISABLE: "1" # telemetria do Prisma
+      LOG_LEVEL: ERROR
+      LOG_COLOR: "false"
+      LOG_BAILEYS: fatal
+    volumes:
+      - evolution:/evolution/instances # chaves da sessão do WhatsApp
+      - type: volume
+        source: certs
+        target: /certs
+        read_only: true
+        volume:
+          subpath: evolution
 
   curl:
     image: curlimages/curl:8.23.0

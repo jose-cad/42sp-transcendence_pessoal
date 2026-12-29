@@ -188,6 +188,17 @@ core_consumindo() {
   docker compose exec -T rabbitmq rabbitmqctl list_consumers -q queue_name | grep -qx 'core.eventos'
 }
 
+# código HTTP da listagem de instâncias; a rota lê o banco, então o 200 também prova o TLS com o Postgres
+evolution_instancias() { # argumentos extras do curl
+  docker compose run --rm -T curl -s -o /dev/null -w '%{http_code}' "$@" https://evolution:8080/instance/fetchInstances
+}
+evolution_com_a_chave() { [ "$(evolution_instancias -H "apikey: $EVOLUTION_CHAVE")" = 200 ]; }
+evolution_sem_a_chave() { [ "$(evolution_instancias)" = 401 ]; }
+
+exchange_evolution() {
+  docker compose exec -T rabbitmq rabbitmqctl list_exchanges -q name type | grep -qE '^evolution[[:space:]]+topic$'
+}
+
 sem_segredo() { ! grep -qF -- "$2" <<<"$1"; } # saída-dos-logs valor
 
 esperar postgres saudavel postgres
@@ -217,6 +228,7 @@ esperar cobranca cobranca_saude_com_token
 esperar leitura leitura_consumindo
 esperar core-consumidor core_consumindo
 esperar cobranca-consumidor cobranca_consumindo
+esperar evolution evolution_com_a_chave
 
 verificar "http redireciona para https" http_redireciona
 verificar "https responde" curl -sk -o /dev/null https://localhost/
@@ -237,6 +249,9 @@ verificar "cobrança: caminho codificado sem token" cobranca_caminho_codificado_
 verificar "leitura consumindo leitura.pedidos" leitura_consumindo
 verificar "core consumindo core.eventos" core_consumindo
 verificar "cobrança consumindo cobranca.eventos" cobranca_consumindo
+verificar "evolution exige a chave" evolution_sem_a_chave
+verificar "evolution com a chave" evolution_com_a_chave
+verificar "exchange evolution" exchange_evolution
 
 LOGS=$(docker compose logs --no-color 2>/dev/null)
 verificar "logs capturados" test -n "$LOGS"
