@@ -282,9 +282,19 @@ namespace Core.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("Cnpj")
+                        .HasMaxLength(14)
+                        .HasColumnType("character varying(14)")
+                        .HasColumnName("cnpj");
+
                     b.Property<DateTimeOffset>("CriadaEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("criada_em");
+
+                    b.Property<string>("Endereco")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("endereco");
 
                     b.Property<string>("Nome")
                         .IsRequired()
@@ -292,10 +302,26 @@ namespace Core.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("nome");
 
+                    b.Property<decimal>("SemanasCaucao")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(3, 1)
+                        .HasColumnType("numeric(3,1)")
+                        .HasDefaultValue(1m)
+                        .HasColumnName("semanas_caucao");
+
+                    b.Property<uint>("Versao")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id")
                         .HasName("pk_locadoras");
 
-                    b.ToTable("locadoras", (string)null);
+                    b.ToTable("locadoras", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_locadoras_semanas_caucao", "semanas_caucao BETWEEN 1 AND 4 AND semanas_caucao * 2 = trunc(semanas_caucao * 2)");
+                        });
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>

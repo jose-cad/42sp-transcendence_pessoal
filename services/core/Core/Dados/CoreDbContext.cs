@@ -31,9 +31,12 @@ public class CoreDbContext(DbContextOptions<CoreDbContext> opcoes, SessaoAtual s
 
         modelo.Entity<Locadora>(e =>
         {
-            e.ToTable("locadoras");
+            e.ToTable("locadoras", t => t.HasCheckConstraint("ck_locadoras_semanas_caucao", "semanas_caucao BETWEEN 1 AND 4 AND semanas_caucao * 2 = trunc(semanas_caucao * 2)"));
             e.HasQueryFilter(x => x.Id == LocadoraIdAtual);
             e.Property(x => x.Nome).HasMaxLength(100);
+            e.Property(x => x.Cnpj).HasMaxLength(14);
+            e.Property(x => x.Endereco).HasMaxLength(300);
+            e.Property(x => x.SemanasCaucao).HasPrecision(3, 1).HasDefaultValue(1m);
         });
 
         // sem filtro global: no login e no cadastro o Identity procura o e-mail em todas as locadoras
