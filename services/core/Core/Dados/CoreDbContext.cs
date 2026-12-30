@@ -1,3 +1,4 @@
+using Core.Categorias;
 using Core.Contas;
 using Core.Eventos;
 using Core.Historico;
@@ -14,6 +15,7 @@ public class CoreDbContext(DbContextOptions<CoreDbContext> opcoes, SessaoAtual s
 {
     public DbSet<Locadora> Locadoras => Set<Locadora>();
     public DbSet<Convite> Convites => Set<Convite>();
+    public DbSet<CategoriaPreco> CategoriasPreco => Set<CategoriaPreco>();
     public DbSet<AlteracaoHistorico> Historico => Set<AlteracaoHistorico>();
     public DbSet<EventoOutbox> Outbox => Set<EventoOutbox>();
     public DbSet<EventoProcessado> EventosProcessados => Set<EventoProcessado>();
@@ -58,6 +60,18 @@ public class CoreDbContext(DbContextOptions<CoreDbContext> opcoes, SessaoAtual s
             e.Property(x => x.Email).HasMaxLength(256);
             e.Property(x => x.EmailNormalizado).HasMaxLength(256);
             e.HasIndex(x => x.EmailNormalizado).IsUnique(); // um e-mail só é convidado por uma locadora de cada vez
+            e.HasOne<Locadora>().WithMany().HasForeignKey(x => x.LocadoraId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelo.Entity<CategoriaPreco>(e =>
+        {
+            e.ToTable("categorias_preco", t => t.HasCheckConstraint("ck_categorias_preco_precos_crescem", "0 < preco_km1250 AND preco_km1250 < preco_km1500 AND preco_km1500 < preco_livre"));
+            e.HasQueryFilter(x => x.LocadoraId == LocadoraIdAtual);
+            // o índice único (locadora_id, lower(nome)) está só na migration: o EF Core não mapeia índice por expressão
+            e.Property(x => x.Nome).HasMaxLength(60);
+            e.Property(x => x.PrecoKm1250).HasPrecision(12, 2);
+            e.Property(x => x.PrecoKm1500).HasPrecision(12, 2);
+            e.Property(x => x.PrecoLivre).HasPrecision(12, 2);
             e.HasOne<Locadora>().WithMany().HasForeignKey(x => x.LocadoraId).OnDelete(DeleteBehavior.Cascade);
         });
 

@@ -19,12 +19,13 @@ public class ExcluirLocadoraTestes : IClassFixture<FabricaCore>
     private static Task<HttpResponseMessage> ExcluirAsync(HttpClient cliente, string confirmacaoNome) =>
         cliente.SendAsync(new HttpRequestMessage(HttpMethod.Delete, "/api/locadora") { Content = JsonContent.Create(new { confirmacaoNome }) });
 
-    // locadora com linhas em todas as tabelas: dono, operador, convite, histórico e token de usuário
+    // locadora com linhas em todas as tabelas: dono, operador, convite, categoria de preço, histórico e token de usuário
     private async Task<(HttpClient dono, HttpClient operador, Guid locadoraId)> LocadoraCompletaAsync(string nome)
     {
         var (dono, _, _) = await CadastrarDonoAsync(_fabrica, nome);
         var (operador, _, _) = await CadastrarOperadorAsync(_fabrica, dono);
         await dono.PostAsJsonAsync("/api/equipe/convites", new { email = NovoEmail() });
+        await dono.PostAsJsonAsync("/api/categorias", new { nome = "Básico", precoKm1250 = 600, precoKm1500 = 700, precoLivre = 800 });
         var eu = await EuAsync(dono);
         await using var escopo = _fabrica.Services.CreateAsyncScope();
         var usuarios = escopo.ServiceProvider.GetRequiredService<UserManager<Usuario>>();

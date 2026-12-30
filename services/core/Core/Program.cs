@@ -1,4 +1,5 @@
 using System.Threading.RateLimiting;
+using Core.Categorias;
 using Core.Contas;
 using Core.Dados;
 using Core.Equipe;
@@ -115,6 +116,7 @@ app.MapConta();
 app.MapEquipe();
 app.MapLocadora();
 app.MapHistorico();
+app.MapCategorias();
 
 app.Run();
 

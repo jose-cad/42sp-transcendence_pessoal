@@ -22,6 +22,56 @@ namespace Core.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Core.Categorias.CategoriaPreco", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("LocadoraId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("locadora_id");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("nome");
+
+                    b.Property<decimal>("PrecoKm1250")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("preco_km1250");
+
+                    b.Property<decimal>("PrecoKm1500")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("preco_km1500");
+
+                    b.Property<decimal>("PrecoLivre")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("preco_livre");
+
+                    b.Property<uint>("Versao")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_categorias_preco");
+
+                    b.HasIndex("LocadoraId")
+                        .HasDatabaseName("ix_categorias_preco_locadora_id");
+
+                    b.ToTable("categorias_preco", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_categorias_preco_precos_crescem", "0 < preco_km1250 AND preco_km1250 < preco_km1500 AND preco_km1500 < preco_livre");
+                        });
+                });
+
             modelBuilder.Entity("Core.Contas.Convite", b =>
                 {
                     b.Property<Guid>("Id")
@@ -403,6 +453,16 @@ namespace Core.Migrations
                         .HasName("pk_usuario_tokens");
 
                     b.ToTable("usuario_tokens", (string)null);
+                });
+
+            modelBuilder.Entity("Core.Categorias.CategoriaPreco", b =>
+                {
+                    b.HasOne("Core.Locadoras.Locadora", null)
+                        .WithMany()
+                        .HasForeignKey("LocadoraId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_categorias_preco_locadoras_locadora_id");
                 });
 
             modelBuilder.Entity("Core.Contas.Convite", b =>
