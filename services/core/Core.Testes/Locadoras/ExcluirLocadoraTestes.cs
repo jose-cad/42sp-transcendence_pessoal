@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Core.Carros;
 using Core.Contas;
 using Core.Eventos;
 using Microsoft.AspNetCore.Identity;
@@ -19,19 +20,26 @@ public class ExcluirLocadoraTestes : IClassFixture<FabricaCore>
     private static Task<HttpResponseMessage> ExcluirAsync(HttpClient cliente, string confirmacaoNome) =>
         cliente.SendAsync(new HttpRequestMessage(HttpMethod.Delete, "/api/locadora") { Content = JsonContent.Create(new { confirmacaoNome }) });
 
-    // locadora com linhas em todas as tabelas: dono, operador, convite, categoria de preço, histórico e token de usuário
+    // locadora com linhas em todas as tabelas: dono, operador, convite, categoria de preço, carro, histórico e token de usuário
     private async Task<(HttpClient dono, HttpClient operador, Guid locadoraId)> LocadoraCompletaAsync(string nome)
     {
         var (dono, _, _) = await CadastrarDonoAsync(_fabrica, nome);
         var (operador, _, _) = await CadastrarOperadorAsync(_fabrica, dono);
         await dono.PostAsJsonAsync("/api/equipe/convites", new { email = NovoEmail() });
-        await dono.PostAsJsonAsync("/api/categorias", new { nome = "Básico", precoKm1250 = 600, precoKm1500 = 700, precoLivre = 800 });
+        var categoria = await LerAsync(await dono.PostAsJsonAsync("/api/categorias", new { nome = "Básico", precoKm1250 = 600, precoKm1500 = 700, precoLivre = 800 }));
         var eu = await EuAsync(dono);
+        var locadoraId = eu.GetProperty("locadora").GetProperty("id").GetGuid();
+        // direto no banco: pela API o carro deixaria um carro.salvo na outbox
+        await using (var db = _fabrica.NovoContexto())
+        {
+            db.Carros.Add(new Carro { LocadoraId = locadoraId, Placa = "ABC1D23", Modelo = "Fiat Mobi", Ano = 2024, CategoriaId = categoria.GetProperty("id").GetGuid() });
+            await db.SaveChangesAsync();
+        }
         await using var escopo = _fabrica.Services.CreateAsyncScope();
         var usuarios = escopo.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
         var usuario = (await usuarios.FindByIdAsync(eu.GetProperty("id").GetString()!))!;
         await usuarios.SetAuthenticationTokenAsync(usuario, "teste", "token", "valor");
-        return (dono, operador, eu.GetProperty("locadora").GetProperty("id").GetGuid());
+        return (dono, operador, locadoraId);
     }
 
     // linhas da locadora em cada tabela com locadora_id, mais os tokens dos usuários dela

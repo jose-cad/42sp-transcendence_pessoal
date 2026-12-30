@@ -75,6 +75,7 @@ public class InterceptadorHistorico(SessaoAtual sessao) : SaveChangesInterceptor
     private static string? Texto(object? valor) => valor switch
     {
         null => null,
+        IEnumerable<string> lista => string.Join(", ", lista),
         DateTimeOffset or DateTime or DateOnly => ((IFormattable)valor).ToString("O", CultureInfo.InvariantCulture), // ISO 8601
         _ => Convert.ToString(valor, CultureInfo.InvariantCulture),
     };
