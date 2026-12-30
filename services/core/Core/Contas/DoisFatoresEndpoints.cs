@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using QRCoder;
 
 namespace Core.Contas;
@@ -23,7 +25,15 @@ public static class DoisFatoresEndpoints
         if (usuario is null) return Results.Unauthorized();
         if (usuario.TwoFactorEnabled) return Results.Ok(Resultado.Falha("JA_ATIVO", "O 2FA já está ativo."));
 
-        if (!(await usuarios.ResetAuthenticatorKeyAsync(usuario)).Succeeded) return ContaEndpoints.AlteradaEmOutraTela();
+        try
+        {
+            if (!(await usuarios.ResetAuthenticatorKeyAsync(usuario)).Succeeded) return ContaEndpoints.AlteradaEmOutraTela();
+        }
+        // clique repetido na primeira ativação: as duas requisições inserem a chave e o banco barra a segunda
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return ContaEndpoints.AlteradaEmOutraTela();
+        }
         await entrada.RefreshSignInAsync(usuario); // a chave nova troca o carimbo de segurança: sem isto a própria sessão cairia
 
         var chave = (await usuarios.GetAuthenticatorKeyAsync(usuario))!;
