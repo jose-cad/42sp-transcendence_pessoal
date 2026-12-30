@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Core.Dados;
 using Core.Locadoras;
 using Core.Sessao;
@@ -19,6 +20,9 @@ public static class ContaEndpoints
         conta.MapPost("/entrar", EntrarAsync).AllowAnonymous().RequireRateLimiting(LimiteEntrar);
         conta.MapPost("/sair", SairAsync).AllowAnonymous();
         conta.MapGet("/eu", EuAsync).AllowAnonymous();
+        conta.MapPut("", EditarAsync);
+        // com limite: sem ele, quem pegasse uma sessão aberta poderia adivinhar a senha atual
+        conta.MapPost("/senha", TrocarSenhaAsync).RequireRateLimiting(LimiteEntrar);
     }
 
     private static async Task<IResult> CadastrarAsync(PedidoCadastro pedido, CoreDbContext db,
@@ -109,11 +113,39 @@ public static class ContaEndpoints
     private static async Task<IResult> EntrarAsync(PedidoEntrar pedido, SignInManager<Usuario> entrada)
     {
         var resultado = await entrada.PasswordSignInAsync(pedido.Email.Trim(), pedido.Senha, isPersistent: false, lockoutOnFailure: true);
-        if (resultado.IsLockedOut)
-            return Results.Ok(Resultado.Falha("BLOQUEADO", "Muitas tentativas erradas. Tente de novo em 15 minutos."));
+        if (resultado.IsLockedOut) return Bloqueado();
         if (resultado.Succeeded || resultado.RequiresTwoFactor)
             return Results.Ok(new { ok = true, exige2fa = resultado.RequiresTwoFactor });
         return Results.Ok(Resultado.Falha("CREDENCIAIS_INVALIDAS", "E-mail ou senha incorretos."));
+    }
+
+    public static IResult Bloqueado() =>
+        Results.Ok(Resultado.Falha("BLOQUEADO", "Muitas tentativas erradas. Tente de novo em 15 minutos."));
+
+    // o Identity recusa salvar quando a conta mudou desde a leitura (clique repetido, outra aba)
+    public static IResult AlteradaEmOutraTela() =>
+        Results.Ok(Resultado.Falha("ALTERADO_POR_OUTRO", "Sua conta foi alterada em outra tela. Tente de novo."));
+
+    private static async Task<IResult> EditarAsync(PedidoConta pedido, ClaimsPrincipal sessao, UserManager<Usuario> usuarios, SignInManager<Usuario> entrada)
+    {
+        var usuario = await usuarios.GetUserAsync(sessao);
+        if (usuario is null) return Results.Unauthorized();
+        usuario.Nome = pedido.Nome.Trim();
+        if (!(await usuarios.UpdateAsync(usuario)).Succeeded) return AlteradaEmOutraTela();
+        await entrada.RefreshSignInAsync(usuario); // o nome viaja no cookie
+        return Results.Ok(new Resultado(true));
+    }
+
+    private static async Task<IResult> TrocarSenhaAsync(PedidoSenha pedido, ClaimsPrincipal sessao, UserManager<Usuario> usuarios, SignInManager<Usuario> entrada)
+    {
+        var usuario = await usuarios.GetUserAsync(sessao);
+        if (usuario is null) return Results.Unauthorized();
+        var troca = await usuarios.ChangePasswordAsync(usuario, pedido.SenhaAtual, pedido.NovaSenha);
+        if (troca.Errors.Any(e => e.Code == "PasswordMismatch"))
+            return Results.Ok(Resultado.Falha("SENHA_ATUAL_ERRADA", "Senha atual incorreta."));
+        if (!troca.Succeeded) return AlteradaEmOutraTela();
+        await entrada.RefreshSignInAsync(usuario); // esta sessão ganha o carimbo novo; as outras da mesma pessoa caem
+        return Results.Ok(new Resultado(true));
     }
 
     private static async Task<IResult> SairAsync(SignInManager<Usuario> entrada)
@@ -134,6 +166,7 @@ public static class ContaEndpoints
                 nome = u.Nome,
                 email = u.Email,
                 ehDono = u.EhDono,
+                doisFatores = u.TwoFactorEnabled,
                 locadora = new { id = u.Locadora.Id, nome = u.Locadora.Nome },
             })
             .SingleOrDefaultAsync();
