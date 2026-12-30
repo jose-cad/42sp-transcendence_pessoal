@@ -112,6 +112,7 @@ using (var escopo = app.Services.CreateScope())
 
 app.MapGet("/api/saude", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 app.MapConta();
+app.MapDoisFatores();
 app.MapEquipe();
 app.MapLocadora();
 app.MapHistorico();

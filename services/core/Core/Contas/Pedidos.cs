@@ -19,6 +19,14 @@ public record PedidoConvite([EmailValido] string Email);
 
 public record PedidoEntrar([EmailValido] string Email, [SenhaValida] string Senha);
 
+public record PedidoCodigo(
+    [Required(ErrorMessage = "O código tem 6 dígitos."), RegularExpression("[0-9]{6}", ErrorMessage = "O código tem 6 dígitos.")] string Codigo);
+
+public record PedidoConta(
+    [TamanhoAparado(2, 100, ErrorMessage = "Informe seu nome (2 a 100 caracteres).")] string Nome);
+
+public record PedidoSenha([SenhaValida] string SenhaAtual, [SenhaValida] string NovaSenha);
+
 public record PedidoLocadora(
     [TamanhoAparado(2, 100, ErrorMessage = "Informe o nome da locadora (2 a 100 caracteres).")] string Nome,
     [CnpjValido] string? Cnpj,
