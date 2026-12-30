@@ -4,6 +4,7 @@ using Core.Dados;
 using Core.Equipe;
 using Core.Eventos;
 using Core.Historico;
+using Core.Locadoras;
 using Core.Sessao;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -112,6 +113,7 @@ using (var escopo = app.Services.CreateScope())
 app.MapGet("/api/saude", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 app.MapConta();
 app.MapEquipe();
+app.MapLocadora();
 app.MapHistorico();
 
 app.Run();

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
+using Core.Locadoras;
 
 namespace Core.Contas;
 
@@ -18,6 +19,15 @@ public record PedidoConvite([EmailValido] string Email);
 
 public record PedidoEntrar([EmailValido] string Email, [SenhaValida] string Senha);
 
+public record PedidoLocadora(
+    [TamanhoAparado(2, 100, ErrorMessage = "Informe o nome da locadora (2 a 100 caracteres).")] string Nome,
+    [CnpjValido] string? Cnpj,
+    [MaxLength(300, ErrorMessage = "O endereço pode ter até 300 caracteres.")] string? Endereco,
+    [SemanasCaucaoValidas] decimal SemanasCaucao,
+    uint Versao);
+
+public record PedidoExcluirLocadora(string ConfirmacaoNome);
+
 // Resposta do uso normal: 200 com ok true, ou ok false com o motivo e a mensagem para a tela.
 public record Resultado(
     bool Ok,
@@ -32,6 +42,11 @@ public class TamanhoAparadoAttribute(int minimo, int maximo) : ValidationAttribu
 {
     public override bool IsValid(object? valor) =>
         valor is string texto && texto.Trim().Length >= minimo && texto.Trim().Length <= maximo;
+}
+
+public class SemanasCaucaoValidasAttribute() : ValidationAttribute("Escolha de 1 a 4 semanas, em passos de meia semana.")
+{
+    public override bool IsValid(object? valor) => valor is decimal semanas and >= 1 and <= 4 && semanas * 2 % 1 == 0;
 }
 
 public class EmailValidoAttribute() : ValidationAttribute("Informe um e-mail válido.")
