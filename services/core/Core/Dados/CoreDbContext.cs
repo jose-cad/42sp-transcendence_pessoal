@@ -1,3 +1,4 @@
+using Core.Carros;
 using Core.Categorias;
 using Core.Contas;
 using Core.Eventos;
@@ -16,6 +17,7 @@ public class CoreDbContext(DbContextOptions<CoreDbContext> opcoes, SessaoAtual s
     public DbSet<Locadora> Locadoras => Set<Locadora>();
     public DbSet<Convite> Convites => Set<Convite>();
     public DbSet<CategoriaPreco> CategoriasPreco => Set<CategoriaPreco>();
+    public DbSet<Carro> Carros => Set<Carro>();
     public DbSet<AlteracaoHistorico> Historico => Set<AlteracaoHistorico>();
     public DbSet<EventoOutbox> Outbox => Set<EventoOutbox>();
     public DbSet<EventoProcessado> EventosProcessados => Set<EventoProcessado>();
@@ -73,6 +75,18 @@ public class CoreDbContext(DbContextOptions<CoreDbContext> opcoes, SessaoAtual s
             e.Property(x => x.PrecoKm1500).HasPrecision(12, 2);
             e.Property(x => x.PrecoLivre).HasPrecision(12, 2);
             e.HasOne<Locadora>().WithMany().HasForeignKey(x => x.LocadoraId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelo.Entity<Carro>(e =>
+        {
+            e.ToTable("carros", t => t.HasCheckConstraint("ck_carros_categorias_uber", "categorias_uber <@ ARRAY['X', 'COMFORT', 'BLACK']::text[]"));
+            e.HasQueryFilter(x => x.LocadoraId == LocadoraIdAtual);
+            e.Property(x => x.Placa).HasMaxLength(7);
+            e.Property(x => x.Modelo).HasMaxLength(60);
+            e.HasIndex(x => new { x.LocadoraId, x.Placa }).IsUnique();
+            e.HasOne<Locadora>().WithMany().HasForeignKey(x => x.LocadoraId).OnDelete(DeleteBehavior.Cascade);
+            // NO ACTION só confere no fim do comando: a exclusão da locadora apaga carros e categorias juntos
+            e.HasOne(x => x.Categoria).WithMany().HasForeignKey(x => x.CategoriaId).OnDelete(DeleteBehavior.NoAction);
         });
 
         modelo.Entity<AlteracaoHistorico>(e =>
