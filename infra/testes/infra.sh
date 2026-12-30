@@ -175,6 +175,12 @@ cobranca_saude_sem_token() { [ "$(saude_cobranca)" = 401 ]; }
 cobranca_caminho_codificado_sem_token() {
   [ "$(docker compose run --rm -T curl --path-as-is -s -o /dev/null -w '%{http_code}' https://cobranca:8443/%69nterno/saude)" = 401 ]
 }
+# exemplo da spec 6.2: R$300 de proporcional + R$600 de caução
+cobranca_calcula_assinatura() {
+  docker compose run --rm -T curl -s -X POST -H "X-Interno-Token: $INTERNO_TOKEN" -H 'Content-Type: application/json' \
+    -d '{"precoSemanal":600.00,"semanasCaucao":1,"dataRetirada":"2026-10-21","diaRodizio":5}' \
+    https://cobranca:8443/interno/calculos/assinatura | grep -q '"total":900.00'
+}
 
 leitura_consumindo() {
   docker compose exec -T rabbitmq rabbitmqctl list_consumers -q queue_name | grep -qx 'leitura.pedidos'
@@ -246,6 +252,7 @@ verificar "certificados não mudam na segunda subida" certificados_nao_mudam
 verificar "cobrança: /interno/saude com o token" cobranca_saude_com_token
 verificar "cobrança: /interno/saude sem o token" cobranca_saude_sem_token
 verificar "cobrança: caminho codificado sem token" cobranca_caminho_codificado_sem_token
+verificar "cobrança calcula o exemplo da spec" cobranca_calcula_assinatura
 verificar "leitura consumindo leitura.pedidos" leitura_consumindo
 verificar "core consumindo core.eventos" core_consumindo
 verificar "cobrança consumindo cobranca.eventos" cobranca_consumindo
